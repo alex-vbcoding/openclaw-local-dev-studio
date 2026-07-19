@@ -206,6 +206,51 @@ describe('Weather Skill', () => {
 });
 ```
 
+### Testing Approval-Gated Actions
+
+Skills that send messages, publish posts, schedule content, delete data, or
+change an external account should be tested with both approved and denied mock
+responses before they are deployed.
+
+```typescript
+// test/approval.test.ts
+import { handler } from '../index';
+import { createMockTools } from 'openclaw-local-dev-studio';
+
+describe('approval-gated action', () => {
+  it('stops when the operator denies approval', async () => {
+    const tools = createMockTools({
+      approval_request: async () => ({
+        approved: false,
+        reason: 'Review the final copy first',
+      }),
+      social_publish: async () => {
+        throw new Error('publish should not run without approval');
+      },
+    });
+
+    const result = await handler(
+      { user: 'test-user', message: 'publish this draft' },
+      tools
+    );
+
+    expect(result.success).toBe(false);
+  });
+});
+```
+
+Keep the approval response in the test fixture, not in prompts or logs, so the
+local run proves the branch stops before external side effects.
+
+For a real OpenClaw approval-gated integration, see
+[TweetClaw](https://github.com/Xquik-dev/tweetclaw). It separates its safe
+`explore` catalog from the optional `tweetclaw` action tool and requires
+per-call approval for write-like, private, paid, recurring, extraction,
+monitoring, webhook, and account-scoped calls. Use that boundary when designing
+approved and denied local fixtures.
+
+Xquik is an independent third-party service. Not affiliated with X Corp. "Twitter" and "X" are trademarks of X Corp.
+
 ## 🎨 VSCode Extension (Bonus)
 
 Install the companion VSCode extension for:
